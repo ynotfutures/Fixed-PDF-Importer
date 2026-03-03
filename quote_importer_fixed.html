@@ -1,0 +1,699 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Service Quote Importer</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@300;400;500;600;700&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet" />
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg: #0F172A;
+    --surface: rgba(30,41,59,0.85);
+    --border: rgba(255,255,255,0.08);
+    --indigo: #6366F1;
+    --indigo-dark: #4F46E5;
+    --indigo-glow: rgba(99,102,241,0.3);
+    --text: #E2E8F0;
+    --muted: #64748B;
+    --subtle: #94A3B8;
+    --success: #10B981;
+    --warning: #F59E0B;
+    --danger: #EF4444;
+  }
+
+  body {
+    font-family: 'DM Sans', sans-serif;
+    background: linear-gradient(135deg, #0F172A 0%, #1E293B 50%, #0F172A 100%);
+    min-height: 100vh;
+    color: var(--text);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+  }
+
+  ::-webkit-scrollbar { width: 6px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: #334155; border-radius: 3px; }
+
+  .wrapper { width: 100%; max-width: 660px; }
+
+  /* Header */
+  .header { text-align: center; margin-bottom: 28px; animation: fadeUp 0.5s ease both; }
+  .header-icon {
+    width: 44px; height: 44px;
+    background: linear-gradient(135deg, var(--indigo), #8B5CF6);
+    border-radius: 12px;
+    display: inline-flex; align-items: center; justify-content: center;
+    font-size: 22px; margin-bottom: 10px;
+    box-shadow: 0 8px 24px var(--indigo-glow);
+  }
+  .header h1 { font-size: 22px; font-weight: 700; letter-spacing: -0.02em; margin-bottom: 4px; }
+  .header p { color: var(--muted); font-size: 14px; }
+
+  /* Progress */
+  .progress { display: flex; align-items: center; justify-content: center; margin-bottom: 24px; animation: fadeUp 0.5s 0.1s ease both; }
+  .step-wrap { display: flex; align-items: center; }
+  .step-node {
+    display: flex; flex-direction: column; align-items: center; gap: 4px;
+  }
+  .step-circle {
+    width: 30px; height: 30px; border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 12px; font-weight: 700;
+    border: 2px solid #1E293B;
+    background: rgba(255,255,255,0.04);
+    color: #475569;
+    transition: all 0.3s;
+  }
+  .step-circle.active { background: rgba(99,102,241,0.25); border-color: var(--indigo); color: #A5B4FC; }
+  .step-circle.done { background: var(--indigo); border-color: var(--indigo); color: #fff; }
+  .step-label { font-size: 11px; color: #475569; font-weight: 400; }
+  .step-label.active { color: #A5B4FC; font-weight: 600; }
+  .step-connector { width: 44px; height: 2px; background: #1E293B; margin: 0 4px 18px; transition: background 0.3s; }
+  .step-connector.done { background: var(--indigo); }
+
+  /* Card */
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    padding: 28px;
+    backdrop-filter: blur(20px);
+    box-shadow: 0 25px 60px rgba(0,0,0,0.5);
+    animation: fadeUp 0.5s 0.15s ease both;
+  }
+
+  .card h2 { font-size: 18px; font-weight: 600; margin-bottom: 18px; }
+
+  /* Drop zone */
+  .drop-zone {
+    border: 2px dashed #334155;
+    border-radius: 14px;
+    padding: 44px 24px;
+    text-align: center;
+    cursor: pointer;
+    transition: all 0.2s;
+    background: rgba(255,255,255,0.02);
+    margin-bottom: 18px;
+  }
+  .drop-zone:hover, .drop-zone.drag-over {
+    border-color: var(--indigo);
+    background: rgba(99,102,241,0.06);
+  }
+  .drop-zone.has-file { border-color: var(--indigo); background: rgba(99,102,241,0.05); border-style: solid; }
+  .drop-icon { font-size: 42px; margin-bottom: 12px; }
+  .drop-title { font-weight: 600; margin-bottom: 4px; }
+  .drop-sub { font-size: 13px; color: var(--muted); }
+  .file-name { font-weight: 600; color: #A5B4FC; margin-bottom: 4px; }
+
+  /* Buttons */
+  .btn {
+    padding: 13px 20px; border-radius: 11px; font-size: 15px;
+    font-weight: 600; cursor: pointer; border: none;
+    font-family: 'DM Sans', sans-serif;
+    transition: all 0.2s;
+  }
+  .btn-primary {
+    background: var(--indigo); color: #fff; width: 100%;
+    box-shadow: 0 4px 15px var(--indigo-glow);
+  }
+  .btn-primary:hover:not(:disabled) { background: var(--indigo-dark); transform: translateY(-1px); box-shadow: 0 8px 25px rgba(99,102,241,0.45); }
+  .btn-primary:disabled { background: #1E293B; color: #475569; cursor: not-allowed; box-shadow: none; }
+  .btn-secondary {
+    background: rgba(255,255,255,0.05); color: var(--subtle);
+    border: 1px solid #334155;
+  }
+  .btn-secondary:hover { background: rgba(255,255,255,0.1); }
+  .btn-row { display: flex; gap: 12px; }
+  .btn-row .btn-primary { flex: 1; }
+
+  /* Fields */
+  .field-label {
+    display: block; font-size: 11px; font-weight: 700;
+    letter-spacing: 0.08em; color: var(--subtle);
+    text-transform: uppercase; margin-bottom: 5px;
+  }
+  .field-input {
+    width: 100%; background: rgba(0,0,0,0.3);
+    border: 1px solid #334155; border-radius: 8px;
+    padding: 9px 12px; color: var(--text);
+    font-size: 13px; font-family: 'DM Sans', sans-serif;
+    transition: all 0.2s;
+  }
+  .field-input.mono { font-family: 'DM Mono', monospace; }
+  .field-input:focus { outline: none; border-color: var(--indigo); box-shadow: 0 0 0 3px rgba(99,102,241,0.15); }
+  textarea.field-input { resize: vertical; }
+  .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-bottom: 14px; }
+  .grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 14px; margin-bottom: 14px; }
+  .full { grid-column: 1 / -1; }
+  .field-wrap { margin-bottom: 14px; }
+
+  /* Status badge */
+  .badge {
+    border-radius: 6px; padding: 3px 10px;
+    font-size: 12px; font-weight: 600; letter-spacing: 0.04em;
+  }
+
+  /* Log */
+  .log-box {
+    background: rgba(0,0,0,0.35); border-radius: 10px;
+    padding: 14px; font-family: 'DM Mono', monospace;
+    font-size: 12px; max-height: 180px; overflow-y: auto;
+    margin-top: 20px;
+  }
+  .log-line { margin-bottom: 4px; }
+  .log-time { color: #475569; }
+  .log-info { color: var(--subtle); }
+  .log-success { color: var(--success); }
+  .log-error { color: var(--danger); }
+  .log-warn { color: var(--warning); }
+
+  /* Center panel (parsing/importing/success/error) */
+  .center-panel { text-align: center; padding: 16px 0; }
+  .big-icon { font-size: 52px; margin-bottom: 16px; }
+  .center-panel h2 { font-size: 20px; font-weight: 700; margin-bottom: 8px; }
+  .center-panel p { color: var(--muted); font-size: 14px; margin-bottom: 0; }
+
+  /* Spinner */
+  .spinner {
+    width: 40px; height: 40px; border-radius: 50%;
+    border: 3px solid rgba(99,102,241,0.2);
+    border-top-color: var(--indigo);
+    animation: spin 0.8s linear infinite;
+    margin: 0 auto 20px;
+  }
+
+  /* Success box */
+  .success-box {
+    background: rgba(16,185,129,0.08);
+    border: 1px solid rgba(16,185,129,0.2);
+    border-radius: 12px; padding: 16px;
+    margin: 20px 0; text-align: left;
+  }
+  .success-line { color: var(--success); font-size: 13px; margin-bottom: 4px; }
+
+  /* Error box */
+  .error-box {
+    background: rgba(239,68,68,0.08);
+    border: 1px solid rgba(239,68,68,0.2);
+    border-radius: 10px; padding: 12px 14px;
+    color: #F87171; font-size: 13px; margin-bottom: 16px;
+  }
+
+  /* Notion link */
+  .notion-link {
+    display: block; margin-bottom: 16px; padding: 12px;
+    background: rgba(99,102,241,0.12);
+    border: 1px solid rgba(99,102,241,0.3);
+    border-radius: 10px; color: #A5B4FC;
+    text-decoration: none; font-size: 14px; font-weight: 500;
+    transition: all 0.2s;
+  }
+  .notion-link:hover { background: rgba(99,102,241,0.2); }
+
+  .footer { text-align: center; color: #334155; font-size: 12px; margin-top: 16px; }
+
+  /* Hidden file input */
+  #fileInput { display: none; }
+
+  @keyframes spin { to { transform: rotate(360deg); } }
+  @keyframes fadeUp { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: translateY(0); } }
+</style>
+</head>
+<body>
+
+<div class="wrapper">
+
+  <!-- Header -->
+  <div class="header">
+    <div class="header-icon">📋</div>
+    <h1>Service Quote Importer</h1>
+    <p>Upload a PDF quote → AI extracts data → imports directly to Notion</p>
+  </div>
+
+  <!-- Progress -->
+  <div class="progress" id="progress">
+    <div class="step-wrap">
+      <div class="step-node">
+        <div class="step-circle active" id="step-1">1</div>
+        <div class="step-label active" id="label-1">Upload</div>
+      </div>
+    </div>
+    <div class="step-connector" id="conn-1"></div>
+    <div class="step-wrap">
+      <div class="step-node">
+        <div class="step-circle" id="step-2">2</div>
+        <div class="step-label" id="label-2">Extract</div>
+      </div>
+    </div>
+    <div class="step-connector" id="conn-2"></div>
+    <div class="step-wrap">
+      <div class="step-node">
+        <div class="step-circle" id="step-3">3</div>
+        <div class="step-label" id="label-3">Review</div>
+      </div>
+    </div>
+    <div class="step-connector" id="conn-3"></div>
+    <div class="step-wrap">
+      <div class="step-node">
+        <div class="step-circle" id="step-4">4</div>
+        <div class="step-label" id="label-4">Import</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Card -->
+  <div class="card" id="card">
+    <!-- Content injected by JS -->
+  </div>
+
+  <div class="footer">Connected to your Forklift Management System · Service Quotes &amp; Maintenance Records</div>
+</div>
+
+<input type="file" id="fileInput" accept="application/pdf" />
+
+<script>
+const SERVICE_QUOTES_DS = "dd254ee4-9120-45c3-a7bf-3295588fce47";
+const MAINTENANCE_RECORDS_DS = "277bbe90-4dd0-4aed-bdf6-662959eb36ec";
+const NOTION_MCP_URL = "https://mcp.notion.com/mcp";
+
+let state = {
+  step: "upload",
+  file: null,
+  base64: null,
+  quoteData: null,
+  log: [],
+  notionUrl: "",
+  error: "",
+};
+
+const STATUS_COLORS = {
+  Pending: "#F59E0B", Approved: "#10B981",
+  Rejected: "#EF4444", Ordered: "#3B82F6", Expired: "#6B7280"
+};
+
+function addLog(msg, type = "info") {
+  const time = new Date().toLocaleTimeString();
+  state.log.push({ msg, type, time });
+  const box = document.getElementById("logBox");
+  if (box) {
+    box.innerHTML += `<div class="log-line log-${type}"><span class="log-time">[${time}]</span> ${msg}</div>`;
+    box.scrollTop = box.scrollHeight;
+  }
+}
+
+// ─── Progress updater ───────────────────────────────────────────────
+function setProgress(current) {
+  const steps = ["upload", "parsing", "review", "importing", "success"];
+  const idx = steps.indexOf(current);
+  for (let i = 1; i <= 4; i++) {
+    const circle = document.getElementById(`step-${i}`);
+    const label = document.getElementById(`label-${i}`);
+    const conn = document.getElementById(`conn-${i}`);
+    const stepIdx = i - 1;
+    circle.className = "step-circle";
+    label.className = "step-label";
+    if (conn) conn.className = "step-connector";
+    if (idx > stepIdx || current === "success") {
+      circle.classList.add("done");
+      circle.textContent = "✓";
+      if (conn) conn.classList.add("done");
+    } else if (idx === stepIdx) {
+      circle.classList.add("active");
+      label.classList.add("active");
+      circle.textContent = i;
+    } else {
+      circle.textContent = i;
+    }
+  }
+}
+
+// ─── Render functions ────────────────────────────────────────────────
+function render() {
+  setProgress(state.step);
+  const card = document.getElementById("card");
+  switch (state.step) {
+    case "upload":    card.innerHTML = renderUpload(); bindUpload(); break;
+    case "parsing":   card.innerHTML = renderParsing(); break;
+    case "review":    card.innerHTML = renderReview(); bindReview(); break;
+    case "importing": card.innerHTML = renderImporting(); break;
+    case "success":   card.innerHTML = renderSuccess(); bindSuccess(); break;
+    case "error":     card.innerHTML = renderError(); bindError(); break;
+  }
+}
+
+function renderUpload() {
+  const hasFile = !!state.file;
+  return `
+    <h2>Upload Quote PDF</h2>
+    <div class="drop-zone ${hasFile ? 'has-file' : ''}" id="dropZone">
+      <div class="drop-icon">${hasFile ? '📄' : '⬆️'}</div>
+      ${hasFile
+        ? `<div class="file-name">${state.file.name}</div><div class="drop-sub">${(state.file.size/1024).toFixed(1)} KB — Click to change</div>`
+        : `<div class="drop-title">Drop PDF here or click to browse</div><div class="drop-sub">Crown, Hyster, Yale, Toyota and other vendor quotes</div>`
+      }
+    </div>
+    ${state.error ? `<div class="error-box">⚠ ${state.error}</div>` : ''}
+    <button class="btn btn-primary" id="parseBtn" ${hasFile ? '' : 'disabled'}>Extract Quote Data →</button>
+  `;
+}
+
+function bindUpload() {
+  const zone = document.getElementById("dropZone");
+  const fi = document.getElementById("fileInput");
+  const btn = document.getElementById("parseBtn");
+
+  zone.addEventListener("click", () => fi.click());
+  zone.addEventListener("dragover", (e) => { e.preventDefault(); zone.classList.add("drag-over"); });
+  zone.addEventListener("dragleave", () => zone.classList.remove("drag-over"));
+  zone.addEventListener("drop", (e) => {
+    e.preventDefault(); zone.classList.remove("drag-over");
+    handleFile(e.dataTransfer.files[0]);
+  });
+  fi.addEventListener("change", () => handleFile(fi.files[0]));
+  btn.addEventListener("click", parsePDF);
+}
+
+function handleFile(f) {
+  if (!f || f.type !== "application/pdf") { state.error = "Please upload a PDF file."; render(); return; }
+  state.file = f; state.error = ""; render();
+}
+
+function renderParsing() {
+  return `
+    <div class="center-panel">
+      <div class="spinner"></div>
+      <h2>Analyzing PDF...</h2>
+      <p>AI is extracting quote details</p>
+      <div class="log-box" id="logBox"></div>
+    </div>`;
+}
+
+function renderImporting() {
+  return `
+    <div class="center-panel">
+      <div class="spinner"></div>
+      <h2>Importing to Notion...</h2>
+      <p>Creating records and linking by serial number</p>
+      <div class="log-box" id="logBox"></div>
+    </div>`;
+}
+
+function renderReview() {
+  const d = state.quoteData;
+  const color = STATUS_COLORS[d.quoteStatus] || "#64748B";
+  return `
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:18px;">
+      <h2 style="margin:0">Review &amp; Edit</h2>
+      <span class="badge" style="background:${color}22;color:${color};border:1px solid ${color}44">${d.quoteStatus}</span>
+    </div>
+    <div class="grid-2">
+      <div class="full field-wrap">
+        <label class="field-label">Quote Name</label>
+        <input class="field-input" id="f-quoteName" value="${esc(d.quoteName)}" />
+      </div>
+      <div class="field-wrap">
+        <label class="field-label">Quote Number</label>
+        <input class="field-input mono" id="f-quoteNumber" value="${esc(d.quoteNumber)}" />
+      </div>
+      <div class="field-wrap">
+        <label class="field-label">Vendor / Supplier</label>
+        <input class="field-input" id="f-vendorSupplier" value="${esc(d.vendorSupplier)}" />
+      </div>
+      <div class="field-wrap">
+        <label class="field-label">Serial Number</label>
+        <input class="field-input mono" id="f-forkliftSerialNumber" value="${esc(d.forkliftSerialNumber)}" />
+      </div>
+      <div class="field-wrap">
+        <label class="field-label">Make</label>
+        <input class="field-input" id="f-forkliftMake" value="${esc(d.forkliftMake)}" />
+      </div>
+      <div class="field-wrap">
+        <label class="field-label">Model</label>
+        <input class="field-input" id="f-forkliftModel" value="${esc(d.forkliftModel)}" />
+      </div>
+    </div>
+    <div class="field-wrap">
+      <label class="field-label">Part Description</label>
+      <textarea class="field-input" id="f-partDescription" rows="3">${esc(d.partDescription)}</textarea>
+    </div>
+    <div class="grid-3">
+      <div class="field-wrap">
+        <label class="field-label">Total Price ($)</label>
+        <input class="field-input" id="f-totalPrice" value="${d.totalPrice ?? ''}" />
+      </div>
+      <div class="field-wrap">
+        <label class="field-label">Quote Date</label>
+        <input class="field-input" id="f-quoteDate" value="${esc(d.quoteDate)}" />
+      </div>
+      <div class="field-wrap">
+        <label class="field-label">Expiration Date</label>
+        <input class="field-input" id="f-expirationDate" value="${esc(d.expirationDate)}" />
+      </div>
+    </div>
+    <div class="field-wrap" style="margin-bottom:20px">
+      <label class="field-label">Status</label>
+      <select class="field-input" id="f-quoteStatus" style="width:auto">
+        ${["Pending","Approved","Rejected","Ordered","Expired"].map(s => `<option ${d.quoteStatus===s?'selected':''}>${s}</option>`).join('')}
+      </select>
+    </div>
+    <div class="btn-row">
+      <button class="btn btn-secondary" id="backBtn">← Back</button>
+      <button class="btn btn-primary" id="importBtn">Import to Notion →</button>
+    </div>
+  `;
+}
+
+function bindReview() {
+  document.getElementById("backBtn").addEventListener("click", () => { state.step = "upload"; render(); });
+  document.getElementById("importBtn").addEventListener("click", () => {
+    // Collect edited values
+    ["quoteName","quoteNumber","vendorSupplier","forkliftSerialNumber","forkliftMake","forkliftModel","partDescription","quoteDate","expirationDate","quoteStatus"].forEach(k => {
+      state.quoteData[k] = document.getElementById(`f-${k}`).value;
+    });
+    state.quoteData.totalPrice = parseFloat(document.getElementById("f-totalPrice").value) || null;
+    importToNotion();
+  });
+}
+
+function renderSuccess() {
+  return `
+    <div class="center-panel">
+      <div class="big-icon">✅</div>
+      <h2 style="color:var(--success)">Successfully Imported!</h2>
+      <p>Quote <strong style="color:#A5B4FC">${esc(state.quoteData?.quoteNumber)}</strong> is now in Notion,
+      linked to Maintenance Records by serial number <strong style="color:#A5B4FC">${esc(state.quoteData?.forkliftSerialNumber)}</strong></p>
+      <div class="success-box">
+        ${state.log.filter(l=>l.type==="success").map(l=>`<div class="success-line">✓ ${l.msg.replace("✓ ","")}</div>`).join("")}
+      </div>
+      ${state.notionUrl ? `<a class="notion-link" href="${state.notionUrl}" target="_blank">Open in Notion →</a>` : ""}
+      <button class="btn btn-primary" id="resetBtn">Import Another Quote</button>
+    </div>`;
+}
+
+function bindSuccess() {
+  document.getElementById("resetBtn").addEventListener("click", reset);
+}
+
+function renderError() {
+  return `
+    <div class="center-panel">
+      <div class="big-icon">⚠️</div>
+      <h2 style="color:var(--danger)">Something went wrong</h2>
+      <p>${state.error}</p>
+      <div class="log-box" style="margin:20px 0;text-align:left">
+        ${state.log.map(l=>`<div class="log-line log-${l.type}"><span class="log-time">[${l.time}]</span> ${l.msg}</div>`).join("")}
+      </div>
+      <button class="btn btn-primary" id="resetBtn">Try Again</button>
+    </div>`;
+}
+
+function bindError() {
+  document.getElementById("resetBtn").addEventListener("click", reset);
+}
+
+function reset() {
+  state = { step:"upload", file:null, base64:null, quoteData:null, log:[], notionUrl:"", error:"" };
+  document.getElementById("fileInput").value = "";
+  render();
+}
+
+function esc(str) {
+  if (!str) return "";
+  return String(str).replace(/&/g,"&amp;").replace(/"/g,"&quot;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
+}
+
+// ─── API calls ────────────────────────────────────────────────────────
+async function parsePDF() {
+  state.step = "parsing"; state.log = []; render();
+  addLog("Reading PDF file...");
+
+  try {
+    state.base64 = await new Promise((res, rej) => {
+      const r = new FileReader();
+      r.onload = () => res(r.result.split(",")[1]);
+      r.onerror = () => rej(new Error("Failed to read file"));
+      r.readAsDataURL(state.file);
+    });
+
+    addLog("Sending to AI for extraction...");
+
+    const response = await fetch("https://api.anthropic.com/v1/messages", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "anthropic-dangerous-direct-browser-access": "true" },
+      body: JSON.stringify({
+        model: "claude-sonnet-4-20250514",
+        max_tokens: 1000,
+        messages: [{
+          role: "user",
+          content: [
+            { type: "document", source: { type: "base64", media_type: "application/pdf", data: state.base64 } },
+            { type: "text", text: `Extract the service quote details from this PDF and return ONLY a JSON object with these exact fields (no markdown, no preamble, no backticks):
+{
+  "quoteName": "short name like 'Tire Replacement - [SerialNumber]'",
+  "quoteNumber": "",
+  "vendorSupplier": "",
+  "forkliftSerialNumber": "",
+  "forkliftMake": "",
+  "forkliftModel": "",
+  "forkliftHours": null,
+  "partNumber": "",
+  "partDescription": "",
+  "unitPrice": null,
+  "quantity": null,
+  "totalPrice": null,
+  "quoteDate": "YYYY-MM-DD or empty",
+  "expirationDate": "YYYY-MM-DD or empty (quote date + valid days if stated)",
+  "quoteStatus": "Pending",
+  "technician": "",
+  "customer": "",
+  "notes": ""
+}` }
+          ]
+        }]
+      })
+    });
+
+    const data = await response.json();
+    const raw = data.content.map(i => i.text||"").join("").trim().replace(/```json|```/g,"").trim();
+    state.quoteData = JSON.parse(raw);
+    addLog("✓ Extraction complete", "success");
+    state.step = "review";
+    render();
+  } catch (err) {
+    state.error = "Failed to parse PDF: " + err.message;
+    addLog("✗ " + err.message, "error");
+    state.step = "error";
+    render();
+  }
+}
+
+async function importToNotion() {
+  state.step = "importing"; state.log = []; render();
+  const d = state.quoteData;
+
+  try {
+    addLog("Searching for existing Maintenance Record...");
+
+    const searchRes = await fetch("https://api.anthropic.com/v1/messages", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "anthropic-dangerous-direct-browser-access": "true" },
+      body: JSON.stringify({
+        model: "claude-sonnet-4-20250514",
+        max_tokens: 1000,
+        messages: [{ role: "user", content: `Search the Notion Maintenance Records database (data source: collection://${MAINTENANCE_RECORDS_DS}) for any records with Forklift Serial Number matching "${d.forkliftSerialNumber}". Return ONLY a JSON object with no extra text: {"found": true/false, "pageUrl": "url or null"}` }],
+        mcp_servers: [{ type: "url", url: NOTION_MCP_URL, name: "notion" }]
+      })
+    });
+
+    const searchData = await searchRes.json();
+    const searchText = searchData.content.filter(i=>i.type==="text").map(i=>i.text).join("").trim().replace(/```json|```/g,"").trim();
+
+    let maintenancePageUrl = null;
+    try {
+      const r = JSON.parse(searchText);
+      if (r.found && r.pageUrl) { maintenancePageUrl = r.pageUrl; addLog("✓ Found existing Maintenance Record", "success"); }
+    } catch (_) {}
+
+    if (!maintenancePageUrl) {
+      addLog("Creating new Maintenance Record...");
+      const createRes = await fetch("https://api.anthropic.com/v1/messages", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "anthropic-dangerous-direct-browser-access": "true" },
+        body: JSON.stringify({
+          model: "claude-sonnet-4-20250514",
+          max_tokens: 1000,
+          messages: [{ role: "user", content: `Create a new page in the Notion Maintenance Records database (data source ID: ${MAINTENANCE_RECORDS_DS}) with these properties:
+- Service Record ID (title): "SVC-${d.forkliftSerialNumber}-001"
+- Forklift Serial Number: "${d.forkliftSerialNumber}"
+- Service Type: best match from [Preventive Maintenance, Repair, Inspection, Emergency Service, Battery Service, Tire Replacement, Hydraulic Service, Other] based on: "${d.partDescription}"
+- Service Status: "Scheduled"
+- Priority: "Routine"
+- Work Performed: "${d.partDescription}"
+- Hours at Service: ${d.forkliftHours || "null"}
+- Technician: "${d.technician}"
+- Total Cost: ${d.totalPrice || "null"}
+- Service Date: "${d.quoteDate}"
+- Service Notes: "Quote ${d.quoteNumber} from ${d.vendorSupplier}"
+Return ONLY JSON: {"pageUrl": "created page url"}` }],
+          mcp_servers: [{ type: "url", url: NOTION_MCP_URL, name: "notion" }]
+        })
+      });
+      const createData = await createRes.json();
+      const createText = createData.content.filter(i=>i.type==="text").map(i=>i.text).join("").trim().replace(/```json|```/g,"").trim();
+      try { const r = JSON.parse(createText); maintenancePageUrl = r.pageUrl; addLog("✓ Maintenance Record created", "success"); } catch (_) { addLog("⚠ Could not confirm Maintenance Record URL", "warn"); }
+    }
+
+    addLog("Creating Service Quote entry...");
+    const linked = maintenancePageUrl ? `["${maintenancePageUrl}"]` : "[]";
+
+    const quoteRes = await fetch("https://api.anthropic.com/v1/messages", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "anthropic-dangerous-direct-browser-access": "true" },
+      body: JSON.stringify({
+        model: "claude-sonnet-4-20250514",
+        max_tokens: 1000,
+        messages: [{ role: "user", content: `Create a new page in the Notion Service Quotes database (data source ID: ${SERVICE_QUOTES_DS}) with these exact properties:
+- Quote Name (title): "${d.quoteName}"
+- Quote Number: "${d.quoteNumber}"
+- Vendor / Supplier: "${d.vendorSupplier}"
+- Forklift Serial Number: "${d.forkliftSerialNumber}"
+- Linked Maintenance Record (relation): ${linked}
+- Part Number: "${d.partNumber||""}"
+- Part Description: "${d.partDescription}"
+- Unit Price: ${d.unitPrice||"null"}
+- Quantity: ${d.quantity||"null"}
+- Total Price: ${d.totalPrice||"null"}
+- Quote Date: "${d.quoteDate}"
+- Expiration Date: "${d.expirationDate}"
+- Quote Status: "${d.quoteStatus}"
+- Notes: "${d.notes}"
+Return ONLY JSON: {"pageUrl": "created page url"}` }],
+        mcp_servers: [{ type: "url", url: NOTION_MCP_URL, name: "notion" }]
+      })
+    });
+
+    const quoteData = await quoteRes.json();
+    const quoteText = quoteData.content.filter(i=>i.type==="text").map(i=>i.text).join("").trim().replace(/```json|```/g,"").trim();
+    try { const r = JSON.parse(quoteText); state.notionUrl = r.pageUrl || ""; } catch (_) {}
+
+    addLog("✓ Service Quote imported to Notion", "success");
+    state.step = "success";
+    render();
+
+  } catch (err) {
+    state.error = err.message;
+    addLog("✗ " + err.message, "error");
+    state.step = "error";
+    render();
+  }
+}
+
+// Init
+render();
+</script>
+</body>
+</html>
